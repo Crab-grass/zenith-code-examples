@@ -2,7 +2,7 @@
 
 Code for the dev.to article *Japan's EDGAR as JSON: 5 quirks that break naive financial analysis*.
 
-![Nintendo (7974) FY2026-03 revenue: cumulative YTD as filed vs. standalone quarters](cumulative-vs-standalone-v1.png)
+![Nintendo (7974) FY2026-03 revenue: cumulative YTD as filed vs. standalone quarters](cumulative-v2.png)
 
 ## Run
 
@@ -26,6 +26,6 @@ What it handles:
 
 Unknown codes return an empty list and the script prints `No annual income statements found.`
 
-![Nitori (9843) 403-day fiscal year and Nippon Building Fund (8951) 6-month fiscal years](irregular-and-reit-v1.png)
+![Nippon Building Fund (8951) 6-month fiscal years](reit-v2.png)
 
 Data provided by ZENITH Code (sources: TDnet, EDINET and company disclosures; processed by ZENITH Code). Accuracy is not warranted, and nothing here is investment advice.
