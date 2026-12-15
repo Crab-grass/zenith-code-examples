@@ -182,11 +182,22 @@ Use these as local/server-side examples. Do not embed your API key in browser Ja
 
 ## English articles on dev.to
 
-Short, runnable stories built from Japanese annual reports. Code for each article lives in [`articles/devto`](articles/devto).
+Short, runnable stories built from Japanese and US company filings. Code for each article lives in [`articles/devto`](articles/devto).
 
 | # | Article | Code |
 | --- | --- | --- |
 | 1 | 12 years of Nintendo's results in 25 lines of Python | [`01-nintendo`](articles/devto/01-nintendo/README.md) |
+| 2 | Average tenure, salary and age at 10 Japanese companies | [`02-workforce`](articles/devto/02-workforce/README.md) |
+| 3 | Gender pay gap and paternity leave in Japanese annual reports | [`03-diversity`](articles/devto/03-diversity/README.md) |
+| 4 | Toyota, Nintendo and Sony's cross-shareholdings as a graph | [`04-cross-shareholdings`](articles/devto/04-cross-shareholdings/README.md) |
+| 5 | Honda's subsidiaries and the group behind "other" | [`05-subsidiaries`](articles/devto/05-subsidiaries/README.md) |
+| 6 | Asking Claude about Toyota, Honda and Nissan over MCP, no code | [`06-mcp-autos`](articles/devto/06-mcp-autos/README.md) |
+| 7 | A company X-ray: one command, four disclosures | [`07-company-xray`](articles/devto/07-company-xray/README.md) |
+| 8 | Five quirks that break naive analysis of Japanese filings | [`08-five-quirks`](articles/devto/08-five-quirks/README.md) |
+| 9 | Revenue per employee at 15 Japanese household names | [`09-revenue-per-employee`](articles/devto/09-revenue-per-employee/README.md) |
+| 10 | How many cents per $1 ten US brands keep | [`10-us-brand-margins`](articles/devto/10-us-brand-margins/README.md) |
+| 11 | Five years of Big Tech cash flow and CapEx | [`11-us-big-tech-cashflow`](articles/devto/11-us-big-tech-cashflow/README.md) |
+| 12 | How much of a toy company's year lands in the holidays | [`12-us-toy-seasonality`](articles/devto/12-us-toy-seasonality/README.md) |
 
 ## Qiita series and practice code
 
