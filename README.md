@@ -198,6 +198,7 @@ Short, runnable stories built from Japanese and US company filings. Code for eac
 | 10 | How many cents per $1 ten US brands keep | [`10-us-brand-margins`](articles/devto/10-us-brand-margins/README.md) |
 | 11 | Five years of Big Tech cash flow and CapEx | [`11-us-big-tech-cashflow`](articles/devto/11-us-big-tech-cashflow/README.md) |
 | 12 | How much of a toy company's year lands in the holidays | [`12-us-toy-seasonality`](articles/devto/12-us-toy-seasonality/README.md) |
+| 13 | R&D totals that Japanese income statements leave out | [`13-rd-totals`](articles/devto/13-rd-totals/README.md) |
 
 ## Qiita series and practice code
 
