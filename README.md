@@ -199,6 +199,8 @@ Short, runnable stories built from Japanese and US company filings. Code for eac
 | 11 | Five years of Big Tech cash flow and CapEx | [`11-us-big-tech-cashflow`](articles/devto/11-us-big-tech-cashflow/README.md) |
 | 12 | How much of a toy company's year lands in the holidays | [`12-us-toy-seasonality`](articles/devto/12-us-toy-seasonality/README.md) |
 | 13 | R&D totals that Japanese income statements leave out | [`13-rd-totals`](articles/devto/13-rd-totals/README.md) |
+| 14 | TTM revenue across US and Japanese quarterly filings | [`14-ttm-cumulative`](articles/devto/14-ttm-cumulative/README.md) |
+| 15 | Adding up Japanese segment revenue without double-counting | [`15-segment-revenue`](articles/devto/15-segment-revenue/README.md) |
 
 ## Qiita series and practice code
 
