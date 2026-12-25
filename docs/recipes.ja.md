@@ -80,7 +80,7 @@ python3 python/zenith_examples.py statements --symbol DEMOB --years 5 --demo --c
 python3 python/zenith_examples.py earnings --from 2025-04-01 --to 2025-06-30 --symbols DEMOA,DEMOB --demo
 ```
 
-期間は最大93日です。発表済みの行にはEPSと予想との差が入ります。
+期間は最大93日です。`--symbols`は1社につき1回（1トークン）取得するので、全市場の一覧で後ろにある会社も見つかります。発表済みの行には、その四半期だけ（3か月分）のEPSが入ります。`--symbols`がなければ全市場を1回で取得します。`truncated`が`true`なら、`nextOffset`の値を`--offset`に渡して続きを取得できます。
 
 ## 配当の履歴を見る
 

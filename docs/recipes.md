@@ -82,7 +82,7 @@ One table: a row per line item, a column per fiscal year, with accounting standa
 python3 python/zenith_examples.py earnings --from 2025-04-01 --to 2025-06-30 --symbols DEMOA,DEMOB --demo
 ```
 
-Ranges are at most 93 days. Reported rows include EPS and the surprise against the estimate.
+Ranges are at most 93 days. `--symbols` sends one request (1 token) per company, so a company is found wherever it falls in the market-wide list. Reported rows include EPS for that quarter alone (three months). Without `--symbols`, one request covers the whole market; if `truncated` is `true`, continue with `--offset` and the `nextOffset` value.
 
 ## Review dividend history
 

@@ -34,7 +34,7 @@ trend = run_example("trend", "DEMOA", "demo", requester=demo_requester)
 | `run_example("health", code, key, years=5)` | `health`：自己資本比率・流動比率・有利子負債比率・FCF・目印 |
 | `run_example("benchmark", code, key)` | `benchmark`：指標ごとの業種内の位置 |
 | `run_example("dividends", code, key, limit=40)` | `dividends`：年間合計と各回の配当、予想と実績 |
-| `run_example("earnings", "", key, "2026-11-01", "2026-11-30", symbols="7203")` | `earnings`：決算発表日とEPSの予想との差 |
+| `run_example("earnings", "", key, "2026-11-01", "2026-11-30", symbols="7203")` | `earnings`：決算発表日と四半期単独のEPS（1社1回の取得）。続きの有無は`truncated`・`nextOffset`（`symbols`なしなら`offset=`で続きを取得） |
 
 `cached(requester, "output/cache")`で包むと、同じ取得を24時間再利用して利用枠を節約できます。
 

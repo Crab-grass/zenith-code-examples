@@ -1753,9 +1753,9 @@
    "fiscalDate": "2024-12",
    "beforeAfterMarket": "after",
    "currency": "JPY",
-   "actualEps": 41.2,
-   "estimateEps": 38.0,
-   "surpriseRate": 0.08421052631578951
+   "actualEps": 10.9,
+   "estimateEps": null,
+   "surpriseRate": null
   },
   {
    "symbol": "DEMOB",
@@ -1763,9 +1763,9 @@
    "fiscalDate": "2025-03",
    "beforeAfterMarket": "after",
    "currency": "JPY",
-   "actualEps": 63.7,
-   "estimateEps": 66.0,
-   "surpriseRate": -0.034848484848484795
+   "actualEps": 17.2,
+   "estimateEps": null,
+   "surpriseRate": null
   },
   {
    "symbol": "DEMOA",
@@ -1773,7 +1773,7 @@
    "fiscalDate": "2025-03",
    "beforeAfterMarket": "before",
    "currency": "JPY",
-   "actualEps": 52.68,
+   "actualEps": 10.25,
    "estimateEps": null,
    "surpriseRate": null
   },
