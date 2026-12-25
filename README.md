@@ -201,6 +201,7 @@ Short, runnable stories built from Japanese and US company filings. Code for eac
 | 13 | R&D totals that Japanese income statements leave out | [`13-rd-totals`](articles/devto/13-rd-totals/README.md) |
 | 14 | TTM revenue across US and Japanese quarterly filings | [`14-ttm-cumulative`](articles/devto/14-ttm-cumulative/README.md) |
 | 15 | Adding up Japanese segment revenue without double-counting | [`15-segment-revenue`](articles/devto/15-segment-revenue/README.md) |
+| 16 | Lining up company forecasts with actual results | [`16-forecast-vs-actual`](articles/devto/16-forecast-vs-actual/README.md) |
 
 ## Qiita series and practice code
 
