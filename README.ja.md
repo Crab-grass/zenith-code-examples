@@ -99,7 +99,7 @@ PythonとJavaScriptは同じコマンドに対応します。
 | `health` | 自己資本比率（計算し直してAPIと照合）・流動比率・有利子負債比率・ネット有利子負債・フリー・キャッシュ・フローの推移と、数値の状態を示す目印 | 2回／2 |
 | `benchmark` | PER・PBR・配当利回り・時価総額・ROE・ROA・3年成長率が、東証33業種の四分位のどこにあるか | 4回／13 |
 | `dividends` | 1株当たり配当の履歴と会社予想（既定40行） | 1回／1 |
-| `earnings` | 決算発表の予定日と発表済みのEPS・予想との差。最大93日、`--symbols`で絞り込み | 1回／1 |
+| `earnings` | 決算発表の予定日と、発表済みの四半期単独（3か月分）のEPS。最大93日。指定がなければ全市場、`--symbols`を付けると銘柄ごとに取得 | 1回／1（`--symbols`は社数分／社数分） |
 
 *2026年10月25日の公開OpenAPI仕様で確認。APIトークンはサービスの利用枠の単位で、LLMのトークンとは別です。最新のプラン・上限が適用されます。結果が0件なら空配列のまま返します。実行時は契約プランの利用枠を消費する場合があります。追加トークンの購入や自動リトライは行いません。
 
@@ -129,6 +129,8 @@ python3 python/zenith_examples.py earnings --from 2026-11-01 --to 2026-11-30 --s
 `health`の`negativeFreeCashFlow`などの目印は数値の状態を示すもので、評価ではありません。`benchmark`は業種内の位置（`belowQ1`・`Q1toMedian`・`medianToQ3`・`aboveQ3`）を、各値の基準日・決算期と一緒に返します。業種の統計から除かれる値（マイナスのPERなど）は`excludedLikeBenchmark`とします。
 
 `dividends`には年間合計の行（`dividendType: annual`）と各回の配当（`interim`・`final`など）の両方が入ります。足し合わせないでください。`forecastOrActual`で会社予想と実績を区別できます。
+
+`earnings`は、`--symbols`がなければ全市場を1回だけ取得し、発表日→コード順に`--limit`行まで（既定200、最大500）返します。続きがあるときは結果に`truncated: true`と`nextOffset`が入り、`more rows remain`の1行を表示します。その数字を`--offset`に渡すと次のページを取得できます。特定の会社を確かめるときは`--symbols`を使ってください。指定した順に1社1回ずつ取得します。APIの行にある`estimateEps`と`surpriseRate`は現在常に`null`なので、CSVには入れていません。市場予想とサプライズ率は、米国株データ同意書への同意が必要な別のエンドポイント`/stable/earnings-estimates`にあります（このサンプルでは呼び出しません）。
 
 `--csv`は`snapshot`・`history`・`financials`・`full`・`search`以外のコマンドで使えます。`statements`は、科目ごとの行・決算期ごとの列の1つの表になり、各表の先頭に会計基準と書類IDが入ります。
 

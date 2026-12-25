@@ -23,7 +23,7 @@ export const PEER_FIELDS = ['role', 'symbol', 'nameEn', 'nameJa', 'sector', 'mar
   'evToEbitda', 'roe', 'roa', 'dividendYield', 'changePctYtd', 'marketCapRank', 'sectorCount'];
 export const DIVIDEND_FIELDS = ['symbol', 'periodEndDate', 'periodType', 'dividendType', 'forecastOrActual', 'amount',
   'rawAmount', 'exDividendDate', 'paymentDate', 'announcementDate', 'dataSource'];
-export const EARNINGS_FIELDS = ['symbol', 'reportDate', 'fiscalDate', 'beforeAfterMarket', 'actualEps', 'estimateEps', 'surpriseRate'];
+export const EARNINGS_FIELDS = ['symbol', 'reportDate', 'fiscalDate', 'beforeAfterMarket', 'actualEps'];
 const QUARTER_ITEMS = ['revenue', 'operatingIncome', 'netIncome'];
 export const QUARTER_FIELDS = ['symbol', 'fiscalYearEnd', 'quarter', 'quarterEnd', 'accountingStandard',
   'revenue', 'operatingIncome', 'netIncome', 'operatingMargin',
@@ -42,6 +42,12 @@ export const BENCHMARK_FIELDS = ['symbol', 'sector', 'metric', 'value', 'basis',
   'sectorCount', 'position'];
 const STATEMENTS = [['incomeStatements', '/income-statement'], ['balanceSheets', '/balance-sheet-statement'], ['cashFlows', '/cash-flow-statement']];
 const ROW_META = new Set(['symbol', 'fiscalPeriod', 'period', 'accountingStandard', 'updatedAt', 'provenance', 'fiscalPeriodDays']);
+
+// Remember on the array itself whether the API said more rows remain. The properties are
+// not enumerable, so the rows print, compare and serialize as a plain array.
+function withPaging(rows, truncated = false, nextOffset = null) {
+  return Object.defineProperties(rows, { truncated: { value: truncated }, nextOffset: { value: nextOffset } });
+}
 
 export async function requestRows(path, params, apiKey, fetchImpl = fetch) {
   if (!apiKey?.trim()) throw new Error('Set ZENITH_API_KEY in your environment.');
@@ -72,7 +78,9 @@ export async function requestRows(path, params, apiKey, fetchImpl = fetch) {
   if (!Array.isArray(data) || data.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
     throw new Error('Unexpected response: expected an array of objects.');
   }
-  return data;
+  const nextOffset = response.headers.get('X-Next-Offset') ?? '';
+  return withPaging(data, response.headers.get('X-Truncated')?.toLowerCase() === 'true',
+    /^[0-9]+$/.test(nextOffset) ? Number(nextOffset) : null);
 }
 
 function parseDate(value) {
@@ -94,14 +102,17 @@ export function cached(requester, folder, ttlHours = 24, stats = {}) {
     const file = join(folder, `${cacheKey(path, params)}.json`);
     try {
       const saved = JSON.parse(readFileSync(file, 'utf8'));
-      if (saved.path === path && Date.now() / 1000 - saved.savedAt < ttlHours * 3600) {
+      // Files from older versions do not say whether earnings rows were cut off: fetch those again.
+      const known = 'truncated' in saved || path !== '/earnings-calendar';
+      if (known && saved.path === path && Date.now() / 1000 - saved.savedAt < ttlHours * 3600) {
         stats.reused = (stats.reused ?? 0) + 1;
-        return saved.rows;
+        return withPaging(saved.rows, saved.truncated, saved.nextOffset);
       }
     } catch { /* not saved yet, unreadable or expired */ }
     const rows = await requester(path, params, apiKey);
     mkdirSync(folder, { recursive: true });
-    writeFileSync(file, JSON.stringify({ path, params, savedAt: Date.now() / 1000, rows }));
+    writeFileSync(file, JSON.stringify({ path, params, savedAt: Date.now() / 1000, rows,
+      truncated: rows.truncated ?? false, nextOffset: rows.nextOffset ?? null }));
     stats.requested = (stats.requested ?? 0) + 1;
     return rows;
   };
@@ -116,7 +127,10 @@ export async function demoRequester(path, params) {
   }
   if (!(path in data)) throw new Error(`Demo data covers ${DEMO_MODES.join(', ')} only.`);
   if (path === '/earnings-calendar') {
-    return data[path].filter(r => (!params.from || r.reportDate >= params.from) && (!params.to || r.reportDate <= params.to)).slice(0, params.limit);
+    const rows = data[path].filter(r => (!params.symbol || r.symbol === params.symbol)
+      && (!params.from || r.reportDate >= params.from) && (!params.to || r.reportDate <= params.to));
+    const start = params.offset ?? 0, end = start + params.limit, more = end < rows.length;
+    return withPaging(rows.slice(start, end), more, more ? end : null);
   }
   if (path === '/industry-benchmarks') return data[path][params.sector ?? 'ALL'] ?? [];
   if (path === '/peers') {
@@ -310,10 +324,22 @@ export async function runExample(mode, symbol, apiKey, start, end, requester = r
       checkRange(start, end, 93, 'earnings');
       Object.assign(params, { from: start, to: end });
     }
-    const codes = codesFrom(options.symbols);
-    const rows = await requester('/earnings-calendar', params, apiKey);
+    const codes = [...new Set(codesFrom(options.symbols))];
+    if (options.offset !== undefined) {
+      if (!Number.isInteger(options.offset) || options.offset < 0) throw new Error('Earnings --offset must be 0 or more.');
+      if (codes.length) throw new Error('Use --offset without --symbols.');
+      params.offset = options.offset;
+    }
+    // The whole-market list is cut at --limit rows, so ask for each company by code
+    // instead of filtering that list.
+    const queries = codes.length ? codes.map(code => ({ ...params, symbol: code })) : [params];
+    const pages = [];
+    for (const query of queries) pages.push(await requester('/earnings-calendar', query, apiKey));
     return { retrievedAt: new Date().toISOString(), symbols: codes.length ? codes : null,
-      earnings: rows.filter(r => !codes.length || codes.includes(r.symbol)) };
+      truncated: pages.some(page => page.truncated === true),
+      // An offset belongs to one request, so it is not reported for --symbols.
+      nextOffset: codes.length ? null : pages[0].nextOffset ?? null,
+      earnings: pages.flat() };
   }
   if (mode === 'search') {
     const query = (options.query ?? '').trim();
@@ -435,6 +461,14 @@ export function tableRows(result) {
   };
 }
 
+// One line for people when the API holds more earnings rows than the result, else null.
+export function moreRowsNote(result) {
+  if (!result.truncated) return null;
+  if (result.symbols) return 'Note: more rows remain. Raise --limit (up to 500) or shorten --from/--to.';
+  const next = result.nextOffset === null ? '' : `Continue with --offset ${result.nextOffset}. `;
+  return `Note: more rows remain; this is not the full list. ${next}To check specific companies, use --symbols.`;
+}
+
 // UTF-8 with BOM so spreadsheet software detects it. Empty cells mean missing, not zero.
 export function toCsv({ fields, rows }) {
   const cell = value => {
@@ -446,7 +480,7 @@ export function toCsv({ fields, rows }) {
 
 async function main(args) {
   if (!args.length || args.includes('--help')) {
-    console.log(`node javascript/zenith-examples.mjs <${MODES.join('|')}> [--symbol 7203] [--from YYYY-MM-DD --to YYYY-MM-DD] [--years 5] [--symbols 7203,7267] [--query Toyota] [--limit 10] [--csv out.csv] [--cache output/cache] [--cache-hours 24] [--demo]`);
+    console.log(`node javascript/zenith-examples.mjs <${MODES.join('|')}> [--symbol 7203] [--from YYYY-MM-DD --to YYYY-MM-DD] [--years 5] [--symbols 7203,7267] [--query Toyota] [--limit 10] [--offset 200] [--csv out.csv] [--cache output/cache] [--cache-hours 24] [--demo]`);
     return;
   }
   const [mode, ...rest] = args;
@@ -454,7 +488,7 @@ async function main(args) {
   const pairs = rest.filter(arg => arg !== '--demo');
   const options = {};
   for (let i = 0; i < pairs.length; i += 2) {
-    if (!['--symbol', '--symbols', '--query', '--years', '--limit', '--from', '--to', '--csv', '--cache', '--cache-hours'].includes(pairs[i]) || !pairs[i + 1] || pairs[i + 1].startsWith('--') || pairs[i] in options) {
+    if (!['--symbol', '--symbols', '--query', '--years', '--limit', '--offset', '--from', '--to', '--csv', '--cache', '--cache-hours'].includes(pairs[i]) || !pairs[i + 1] || pairs[i + 1].startsWith('--') || pairs[i] in options) {
       throw new Error('Invalid arguments. Run with --help.');
     }
     options[pairs[i]] = pairs[i + 1];
@@ -463,6 +497,7 @@ async function main(args) {
   if (demo && !DEMO_MODES.includes(mode)) throw new Error(`--demo is available for ${DEMO_MODES.join(', ')}.`);
   const years = options['--years'] === undefined ? undefined : Number(options['--years']);
   const limit = options['--limit'] === undefined ? undefined : Number(options['--limit']);
+  const offset = options['--offset'] === undefined ? undefined : Number(options['--offset']);
   let key = 'demo', requester = demoRequester;
   if (demo) {
     console.error('Demo mode: fictional companies and values. No API request is made.');
@@ -475,9 +510,11 @@ async function main(args) {
   const stats = {};
   if (options['--cache']) requester = cached(requester, options['--cache'], Number(options['--cache-hours'] ?? 24), stats);
   const data = await runExample(mode, options['--symbol'] ?? '7203', key, options['--from'], options['--to'], requester,
-    { symbols: options['--symbols'], years, query: options['--query'], limit });
+    { symbols: options['--symbols'], years, query: options['--query'], limit, offset });
   if (demo) data.demo = true;
   if (options['--cache']) console.error(`Cache: ${stats.reused ?? 0} reused, ${stats.requested ?? 0} requested.`);
+  const note = moreRowsNote(data);
+  if (note) console.error(note);
   if (options['--csv']) {
     mkdirSync(dirname(options['--csv']), { recursive: true });
     writeFileSync(options['--csv'], toCsv(tableRows(data)));

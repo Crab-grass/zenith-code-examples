@@ -34,7 +34,7 @@ trend = run_example("trend", "DEMOA", "demo", requester=demo_requester)
 | `run_example("health", code, key, years=5)` | `health`: equity ratio, current ratio, debt-to-equity, free cash flow, flags |
 | `run_example("benchmark", code, key)` | `benchmark`: sector quartile position per metric |
 | `run_example("dividends", code, key, limit=40)` | `dividends`: annual totals and individual payments, forecasts and actuals |
-| `run_example("earnings", "", key, "2026-11-01", "2026-11-30", symbols="7203")` | `earnings`: report dates and EPS surprise |
+| `run_example("earnings", "", key, "2026-11-01", "2026-11-30", symbols="7203")` | `earnings`: report dates and quarterly EPS, one request per code; `truncated` and `nextOffset` tell you if more rows remain (without `symbols`, continue with `offset=`) |
 
 Wrap any requester with `cached(requester, "output/cache")` to reuse identical responses for 24 hours and save quota.
 

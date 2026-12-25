@@ -100,7 +100,7 @@ Both implementations support the same commands:
 | `health` | Equity ratio (recalculated and checked), current ratio, debt-to-equity, net debt and free cash flow by fiscal year, with descriptive flags | 2 / 2 |
 | `benchmark` | Where PER, PBR, dividend yield, market cap, ROE, ROA and 3-year growth sit within the company's TSE 33-sector quartiles | 4 / 13 |
 | `dividends` | Dividend history per share, including company forecasts (default 40 rows) | 1 / 1 |
-| `earnings` | Scheduled and reported earnings dates with EPS surprise, up to 93 days; filter with `--symbols` | 1 / 1 |
+| `earnings` | Scheduled and reported earnings dates, with EPS for the quarter (three months) once reported, up to 93 days. Whole market by default; `--symbols` asks for each company by code | 1 / 1; with `--symbols`, 1 per company / 1 per company |
 
 *Checked against the public OpenAPI specification on 2026-10-25. API tokens are service quota units, not LLM tokens. Current plan permissions and limits apply. An empty result is kept as an empty array, not invented data. API usage may consume your plan's included quota. These examples do not purchase extra tokens or retry automatically.
 
@@ -130,6 +130,8 @@ Japanese Q2 and Q3 income statements are year-to-date. `quarters` subtracts the 
 `health` flags such as `negativeFreeCashFlow` describe the numbers; they are not ratings. `benchmark` reports a quartile position (`belowQ1`, `Q1toMedian`, `medianToQ3`, `aboveQ3`) with the date or fiscal period behind each value, and marks values the sector statistics would exclude (for example a negative PER) as `excludedLikeBenchmark`.
 
 `dividends` returns both annual totals (`dividendType: annual`) and each payment (`interim`, `final` and so on): do not add them together. `forecastOrActual` separates company forecasts from paid dividends.
+
+`earnings` without `--symbols` makes one request for the whole market, ordered by report date and then code, and returns up to `--limit` rows (default 200, maximum 500). If more rows remain, the result has `truncated: true` and `nextOffset`, and a `more rows remain` note is printed; pass that number to `--offset` for the next page. To check specific companies, use `--symbols`: it sends one request per code, in the order you give them. The API rows also contain `estimateEps` and `surpriseRate`, which are currently always `null`, so the CSV leaves them out. Analyst estimates and surprise rates are in a separate endpoint, `/stable/earnings-estimates`, which requires accepting the US Stock Data Agreement; these examples do not call it.
 
 `--csv` works with every command except `snapshot`, `history`, `financials`, `full` and `search`. For `statements` it writes one wide table: a row per line item and a column per fiscal year, with the accounting standard and document ID at the top of each statement.
 

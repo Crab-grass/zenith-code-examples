@@ -36,8 +36,7 @@ PEER_FIELDS = ("role", "symbol", "nameEn", "nameJa", "sector", "marketCap", "per
                "evToEbitda", "roe", "roa", "dividendYield", "changePctYtd", "marketCapRank", "sectorCount")
 DIVIDEND_FIELDS = ("symbol", "periodEndDate", "periodType", "dividendType", "forecastOrActual", "amount",
                    "rawAmount", "exDividendDate", "paymentDate", "announcementDate", "dataSource")
-EARNINGS_FIELDS = ("symbol", "reportDate", "fiscalDate", "beforeAfterMarket", "actualEps", "estimateEps",
-                   "surpriseRate")
+EARNINGS_FIELDS = ("symbol", "reportDate", "fiscalDate", "beforeAfterMarket", "actualEps")
 QUARTER_ITEMS = ("revenue", "operatingIncome", "netIncome")
 QUARTER_FIELDS = ("symbol", "fiscalYearEnd", "quarter", "quarterEnd", "accountingStandard",
                   "revenue", "operatingIncome", "netIncome", "operatingMargin",
@@ -66,6 +65,15 @@ class ZenithError(Exception):
     pass
 
 
+class Rows(list):
+    """A list of rows that also remembers whether the API said more rows remain."""
+
+    def __init__(self, rows=(), truncated=False, next_offset=None):
+        super().__init__(rows)
+        self.truncated = truncated
+        self.next_offset = next_offset
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None  # Never forward an API key to a redirect destination.
@@ -83,6 +91,7 @@ def request_rows(path, params, api_key, opener=None):
     try:
         with opener.open(request, timeout=30) as response:
             data = json.load(response)
+            headers = getattr(response, "headers", None) or {}
     except urllib.error.HTTPError as error:
         hints = {
             401: "Check your API key.",
@@ -99,7 +108,9 @@ def request_rows(path, params, api_key, opener=None):
         raise ZenithError("The API did not return valid JSON.") from None
     if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
         raise ZenithError("Unexpected response: expected an array of objects.")
-    return data
+    next_offset = str(headers.get("X-Next-Offset") or "")
+    return Rows(data, str(headers.get("X-Truncated")).lower() == "true",
+                int(next_offset) if re.fullmatch(r"[0-9]+", next_offset) else None)
 
 
 def cache_key(path, params):
@@ -121,15 +132,19 @@ def cached(requester, folder, ttl_hours=24, stats=None):
         try:
             with open(file, encoding="utf-8") as saved_file:
                 saved = json.load(saved_file)
-            if saved["path"] == path and time.time() - saved["savedAt"] < ttl_hours * 3600:
+            # Files from older versions do not say whether earnings rows were cut off: fetch those again.
+            known = "truncated" in saved or path != "/earnings-calendar"
+            if known and saved["path"] == path and time.time() - saved["savedAt"] < ttl_hours * 3600:
                 stats["reused"] = stats.get("reused", 0) + 1
-                return saved["rows"]
+                return Rows(saved["rows"], saved.get("truncated", False), saved.get("nextOffset"))
         except (OSError, ValueError, KeyError, TypeError):
             pass
         rows = requester(path, params, api_key)
         os.makedirs(folder, exist_ok=True)
         with open(file, "w", encoding="utf-8") as saved_file:
-            json.dump({"path": path, "params": params, "savedAt": time.time(), "rows": rows},
+            json.dump({"path": path, "params": params, "savedAt": time.time(), "rows": rows,
+                       "truncated": getattr(rows, "truncated", False),
+                       "nextOffset": getattr(rows, "next_offset", None)},
                       saved_file, ensure_ascii=False)
         stats["requested"] = stats.get("requested", 0) + 1
         return rows
@@ -146,9 +161,12 @@ def demo_requester(path, params, api_key=None):
     if path not in data:
         raise ZenithError("Demo data covers %s only." % ", ".join(DEMO_MODES))
     if path == "/earnings-calendar":
-        rows = [r for r in data[path] if (not params.get("from") or r["reportDate"] >= params["from"])
+        rows = [r for r in data[path] if (not params.get("symbol") or r["symbol"] == params["symbol"])
+                and (not params.get("from") or r["reportDate"] >= params["from"])
                 and (not params.get("to") or r["reportDate"] <= params["to"])]
-        return rows[:params["limit"]]
+        end = params.get("offset", 0) + params["limit"]
+        more = end < len(rows)
+        return Rows(rows[params.get("offset", 0):end], more, end if more else None)
     if path == "/industry-benchmarks":
         return data[path].get(params.get("sector", "ALL"), [])
     if path == "/peers":
@@ -383,7 +401,7 @@ def _codes(symbols):
 
 
 def run_example(mode, symbol, api_key, start=None, end=None, requester=request_rows,
-                symbols=None, years=5, query=None, limit=None):
+                symbols=None, years=5, query=None, limit=None, offset=None):
     if mode not in MODES:
         raise ZenithError("Choose " + ", ".join(MODES[:-1]) + " or " + MODES[-1] + ".")
     limit = DEFAULT_LIMITS.get(mode, 10) if limit is None else limit
@@ -394,10 +412,22 @@ def run_example(mode, symbol, api_key, start=None, end=None, requester=request_r
         if start or end:
             _date_range(start, end, 93, "earnings")
             params.update({"from": start, "to": end})
-        codes = _codes(symbols)
-        rows = requester("/earnings-calendar", params, api_key)
+        codes = list(dict.fromkeys(_codes(symbols)))
+        if offset is not None:
+            if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+                raise ZenithError("Earnings --offset must be 0 or more.")
+            if codes:
+                raise ZenithError("Use --offset without --symbols.")
+            params["offset"] = offset
+        # The whole-market list is cut at --limit rows, so ask for each company by code
+        # instead of filtering that list.
+        queries = [dict(params, symbol=code) for code in codes] or [params]
+        pages = [requester("/earnings-calendar", query_params, api_key) for query_params in queries]
         return {"retrievedAt": datetime.now(timezone.utc).isoformat(), "symbols": codes or None,
-                "earnings": [r for r in rows if not codes or r.get("symbol") in codes]}
+                "truncated": any(getattr(page, "truncated", False) for page in pages),
+                # An offset belongs to one request, so it is not reported for --symbols.
+                "nextOffset": None if codes else getattr(pages[0], "next_offset", None),
+                "earnings": [row for page in pages for row in page]}
     if mode == "search":
         query = (query or "").strip()
         if not 2 <= len(query) <= 100:
@@ -537,6 +567,17 @@ def table_rows(result):
     return fields, [dict({f: r.get(f) for f in fields[:-1]}, retrievedAt=result["retrievedAt"]) for r in rows]
 
 
+def more_rows_note(result):
+    """One line for people when the API holds more earnings rows than the result, else None."""
+    if not result.get("truncated"):
+        return None
+    if result.get("symbols"):
+        return "Note: more rows remain. Raise --limit (up to 500) or shorten --from/--to."
+    offset = result.get("nextOffset")
+    return "Note: more rows remain; this is not the full list. %sTo check specific companies, use --symbols." % (
+        "" if offset is None else "Continue with --offset %d. " % offset)
+
+
 def write_csv(path, fields, rows):
     # utf-8-sig lets spreadsheet software detect UTF-8. Empty cells mean missing, not zero.
     folder = os.path.dirname(path)
@@ -552,7 +593,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=MODES)
     parser.add_argument("--symbol", default="7203")
-    parser.add_argument("--symbols", help="compare: 2-4 codes; earnings: optional filter (comma separated)")
+    parser.add_argument("--symbols", help="compare: 2-4 codes; earnings: one request per code (comma separated)")
     parser.add_argument("--query", help="search: part of a Japanese or English company name")
     parser.add_argument("--demo", action="store_true",
                         help="search/trend/compare/statements with synthetic data; no key or network")
@@ -561,6 +602,8 @@ def main():
     parser.add_argument("--limit", type=int,
                         help="peers: 1-30 peers excluding target and median (default 10); "
                              "dividends: 1-100 (default 40); earnings: 1-500 (default 200)")
+    parser.add_argument("--offset", type=int,
+                        help="earnings without --symbols: skip this many rows (use nextOffset from the last result)")
     parser.add_argument("--cache", metavar="DIR",
                         help="reuse identical responses saved in DIR, e.g. output/cache (saves quota)")
     parser.add_argument("--cache-hours", type=float, default=24, help="how long saved responses stay fresh")
@@ -590,12 +633,16 @@ def main():
         if args.cache:
             requester = cached(requester, args.cache, args.cache_hours, stats)
         data = run_example(args.mode, args.symbol, key, args.start, args.end, requester,
-                           symbols=args.symbols, years=args.years, query=args.query, limit=args.limit)
+                           symbols=args.symbols, years=args.years, query=args.query, limit=args.limit,
+                           offset=args.offset)
         if args.demo:
             data["demo"] = True
         if args.cache:
             print("Cache: %d reused, %d requested." % (stats.get("reused", 0), stats.get("requested", 0)),
                   file=sys.stderr)
+        note = more_rows_note(data)
+        if note:
+            print(note, file=sys.stderr)
         if args.csv:
             write_csv(args.csv, *table_rows(data))
             print("Wrote %s. Keep it private." % args.csv, file=sys.stderr)
